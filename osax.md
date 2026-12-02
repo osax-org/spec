@@ -168,23 +168,24 @@ has no age limit.
 ### 3.5 Memberships
 
 A membership can give a player access or a better price: some activities are open to members only,
-some give members a discount. Club memberships and federation memberships work the same way. A
-membership is named as:
+some give members a discount. A membership is named by the handle (§3.7) of the entity it is a
+membership of, whatever kind of entity that is:
 
-| Membership | Written as | Notes |
-|---|---|---|
-| Club | `{ "venues": ["padelclubexample.nl"] }` | Venue handles (§3.7, Activities interface §2); a member of any listed venue qualifies. |
-| Federation | `{ "federation": "knltb.nl" }` | The national federation's handle (§3.7), where the player signs in to show the membership (§3.6). |
+| Membership of | Written as |
+|---|---|
+| A club or venue | `"padelclubexample.nl"` |
+| An operator of many venues, valid at all of them | `"racketgymsexample.co.uk"` |
+| A national federation | `"knltb.nl"` |
 
 The national federation issues the membership and, optionally, a federation player ID. It can be one
 sport's federation (KNLTB for tennis and padel in the Netherlands) or one body for all sports (the
 Norwegian Olympic and Paralympic Committee and Confederation of Sports, `idrettsforbundet.no`). The
 membership check says which sports it covers.
 
-These appear as `requires` on an activity (who may join) and on a price (who pays that price).
-Several entries mean any one of them is enough. Federation membership is optional for players; an
-activity that requires it says so, and the player can check their membership with the federation
-(Identity and membership interface).
+A membership appears as `membership` on a price (Activities interface §3.2), which says both who may
+join and who pays that price. Federation membership is optional for players; an activity that
+requires it says so, and the player can check their membership with the federation (Identity and
+membership interface).
 
 ### 3.6 Player IDs
 
@@ -206,10 +207,11 @@ identified by a system, that is the full player ID.
 
 - **The handle names the system that vouches for the player.** A federation (`knltb.nl`,
   `idrettsforbundet.no`), or a booking system or club system that issues its own player accounts
-  (`bookingsystem.nl`). There is no central list: the handle is the lookup.
-- **Finding where a player signs in.** The handle is its OpenID Connect issuer:
-  `https://{handle}/.well-known/openid-configuration` says where to send the player to sign in. It
-  may redirect to another host.
+  (`bookingsystem.nl`).
+- **Where a player signs in comes with the agreement.** A client registers with each system it lets
+  players sign in with (§2, Identity and membership interface §2) and gets that system's OpenID
+  Connect issuer then; the issuer need not be at the handle (`https://login.bookingsystem.nl`). The
+  handle stays the system's name in player IDs when its issuer moves.
 - **An email address is a player ID nobody vouches for.** A publisher that lists `email` in its
   `playerIds` (Activities interface §4.2) accepts players by email address, without identity
   management: the caller sends `jan@example.nl` with the player's name. Because nobody vouches for an
@@ -232,8 +234,7 @@ system can follow it and find out which entity is behind it (Resolving a handle,
 system's handle to its own record once.
 
 Handles are used for venues (`venues`, Activities interface §2), organizers and federations
-(`organizer`, `federation`), memberships (§3.5), player IDs (§3.6) and a club's discovery file
-(§4.1).
+(`organizer`, `federation`), memberships (§3.5) and player IDs (§3.6).
 
 #### Examples
 
@@ -299,9 +300,11 @@ the resolved handle:
 
 A publisher's interfaces live under one base URL, for example
 `https://squashcity.bookingsystem.nl/osax/v1`. All paths in this specification are relative to it:
-`/venues`, `/activities`, `/bookings`, `/me/memberships`. How a client gets a publisher's base URL
+`/venues`, `/activities`, `/bookings`, `/memberships`. How a client gets a publisher's base URL
 and API key is part of setting up the integration, not of OSAX: a booking system with a subdomain per
-club, for example, builds the base URL from the club's subdomain.
+club, for example, builds the base URL from the club's subdomain. There is no discovery file: a
+client can use a system only once it has an agreement with it, and the agreement gives the base URL,
+the API key and, for sign-in, the issuer.
 
 Every request carries the API key in the `X-Api-Key` header. A publisher answers:
 
@@ -323,24 +326,6 @@ failure. For example, free courts asked for over several days:
 400
 { "error": "range-too-large", "message": "Free courts are returned for one day at a time." }
 ```
-
-### 4.1 A club's discovery file
-
-A club can say where its activities are published with a file on its own website, at
-`https://{club handle}/.well-known/osax.json`:
-
-```json
-{
-  "baseUrl": "https://squashcity.bookingsystem.nl/osax/v1",
-  "publisher": "bookingsystem.nl",
-  "venues": ["squashcity.nl"]
-}
-```
-
-`baseUrl` is required. `publisher` is the publishing system's handle (§3.7). `venues` gives the
-handles of this club's venues at that base URL; leave it out when the base URL serves only this club. The file is
-optional: many club websites cannot serve files under `/.well-known/`, and a booking system may set
-it up for its clubs. It carries no key; access is still arranged with the publisher (§2).
 
 ## 5. Members
 

@@ -28,10 +28,11 @@ Standard OIDC authorization code flow with PKCE.
 
 **Set up once per provider:**
 
-1. The client registers with the provider and gets a client ID and a secret. Registration is on
-   the provider's terms, like an API key (Overview §2).
+1. The client registers with the provider and gets a client ID, a secret, the provider's `issuer`
+   and its base URL. Registration is on the provider's terms, like an API key (Overview §2). The
+   issuer need not be at the provider's handle: `knltb.nl` may sign players in at
+   `https://login.knltb.nl`.
 2. The client reads the provider's OIDC settings at `{issuer}/.well-known/openid-configuration`.
-   The `issuer` is `https://` plus the provider's handle, as in its player IDs (Overview §3.6, §3.7).
 
 **At each sign-in:**
 
@@ -85,7 +86,7 @@ client's own ID and secret. The player is not redirected and no player token or 
 involved:
 
 ```
-GET {host}/osax/v1/memberships?sub=8f3a61
+GET {base URL}/memberships?sub=8f3a61
 Authorization: Basic {client ID:secret}
 ```
 
@@ -119,9 +120,9 @@ the club number:
 
 | Field | R | Notes |
 |---|---|---|
-| `federation`, `federationName` | R from a federation | The national federation's handle, as in `requires` (Overview §3.5, §3.7). |
+| `federation`, `federationName` | R from a federation | The national federation's handle, as in a price's `membership` (Overview §3.5, §3.7). |
 | `clubNumber`, `clubName` | | From a federation: its own code and name for the club the membership runs through. Left out for a licence the federation issued to the player directly. |
-| `venue`, `venueName` | R from a club or booking system | The venue's handle (Overview §3.7), as in the Activities interface (§2). |
+| `venue`, `venueName` | R from a club or booking system | The handle of the club, venue or operator the membership is of (Overview §3.5, §3.7), as in a price's `membership`. |
 | `playerId` | | The player's player ID at this provider, the same as `osax_player_id` in the ID token (§2); left out when the provider has no player IDs of its own. |
 | `status` | R | `active`, `pending` (applied, not yet accepted), `suspended` (still a member but not allowed to play, for example unpaid dues or a ban), `expired`. |
 | `type` | | The club's or federation's own name for the membership: `senior`, `junior`, `social`, `Off-peak`… |
@@ -141,8 +142,8 @@ booking system.
 **Federation memberships.** Membership of a federation usually runs through a club, so the
 federation's answer names the club or clubs. Some federations also issue a licence to the player
 directly; that is an entry without `clubNumber`. A national federation that offers this interface
-answers for its own members: the player signs in at the federation (at its handle, Overview §3.6)
-and the client checks there. A club or booking system may also return the
+answers for its own members: the player signs in at the federation's issuer and the client checks
+there. A club or booking system may also return the
 federation membership it knows, but the federation is the source.
 
 ### 3.1 Rules

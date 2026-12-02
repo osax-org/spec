@@ -46,9 +46,18 @@ A `play` activity is an ordinary activity (§3), with these differences:
 - **Retrieved live, one venue, one day:** `GET /activities?type=play&venue=…&firstDate=…`; optional
   `sport`, and `lastDate` for more than one day (§4.1). Every publisher of play serves at least one
   day; a range it will not serve gets `400`, e.g. `{ "error": "range-not-served", "message": "Ask for
-  one day at a time." }`. A past range returns an empty list, and so does a day after
-  `bookableUntil` (§4.2), the last day the answer says can be asked. A client asks only for a
-  venue and sport whose `types` include `play` (§2).
+  one day at a time." }`. A past range returns an empty list, and so does a day with no opening
+  hours yet. A client asks only for a venue and sport whose `types` include `play` (§2).
+- **Not bookable yet is announced, not left out.** A free time the player the request identifies
+  (otherwise a guest) cannot book yet is returned with `status: "announced"` and
+  `registration.opens` = the moment it becomes bookable for that player (a member often sooner).
+  A publisher never leaves out a free time only because its booking window has not opened. Where a
+  whole day opens at once, every time that day has the same `opens`; with a rolling window, each
+  time its own. A client draws its day buttons from the days with `open` times, and may show when
+  later days open.
+- **Announced is not promised.** The venue can still block an announced time (a tournament,
+  maintenance); it is then left out or listed `closed`. A client that books at the moment a time
+  opens checks it live first (below); a time taken by then answers `409`.
 - **Cached per venue and day, never synced country-wide.** A client keeps the answer for a venue and
   day and answers searches and filters (time, length, court) from that copy, never with a request per
   page view. Free times are never returned in country-wide retrieval or with `updatedSince`.
@@ -62,7 +71,8 @@ A `play` activity is an ordinary activity (§3), with these differences:
   lengths gives one entry per length.
 - **Taken times too.** A publisher may also list the times a resource is taken, so a client can tell
   a full venue from a closed one: one entry per resource and taken span, with `status: "closed"`, no
-  `prices` and no `directBooking`. Consecutive taken times form one span. Free entries are `open`. A
+  `prices` and no `directBooking`. Consecutive taken times form one span. Free entries are `open`, or
+  `announced` when not bookable yet. A
   time with no entry is a time the resource is not open.
 - **The ID is made up by the publisher** from venue, resource, start and length (e.g.
   `play-4521-p1-2026-11-20T19:00-90`); nothing is stored until it is booked.
@@ -189,12 +199,11 @@ grow per sport without a new version.
   "registration": { "by": "individual", "min": 4, "max": 4, "current": 3,
                     "closes": "2026-11-20T12:00:00+01:00" },
 
-  "requires": null,
   "prices": [
     { "label": "Member", "amount": 7.50, "currency": "EUR", "per": "participant",
-      "requires": [{ "venues": ["padelclubexample.nl"] }] },
+      "membership": "padelclubexample.nl", "url": "https://padelclubexample.nl/members" },
     { "label": "KNLTB member", "amount": 8.50, "currency": "EUR", "per": "participant",
-      "requires": [{ "federation": "knltb.nl" }] },
+      "membership": "knltb.nl", "url": "https://knltb.nl/members" },
     { "label": "Non-member", "amount": 9.50, "currency": "EUR", "per": "participant" }
   ],
   "directBooking": true,
@@ -233,13 +242,12 @@ grow per sport without a new version.
 | `venues` | R | The handles of the venues (§2) where it is played. Exactly one for `play`. A league or tournament across clubs lists them all (`["padelclubexample.nl", "fransotten.nl", "sportcity.nl/dordrecht"]`); its matches keep their own `venues`. |
 | `resourceIds` |  | The venue's resources it is played on (§2.1); only when `venues` has exactly one entry, since resource IDs are unique within a venue. Exactly one for `play`; for a tournament or americano the courts it uses, or left out when not known. Roof, surface, walls and court name come from the resource. |
 | `organizer` | R* | Who runs it, by handle (Overview §3.7): `padelclubexample.nl`, or for a coach `padelclubexample.nl/trainers/jan`. A person only with their consent. *Left out for `play`, and when the organizer has no handle. |
-| `federation` |  | The body that sanctions it, by handle, the same as in `requires` (Overview §3.5): `knltb.nl`. |
+| `federation` |  | The body that sanctions it, by handle (Overview §3.7): `knltb.nl`. |
 | `minLevel`, `maxLevel` |  | Level range, one entry per rating system: `"wtn:13"` (Overview §3.2). Leave out = all levels welcome. |
 | `ratedIn` |  | The rating systems the results count for, by short name from the list (Overview §3.2): `["wtn", "clubmatch"]`. Leave out = the results count for no rating. Separate from `minLevel`/`maxLevel`, which only say who is welcome. |
-| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking. |
+| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking, and `opens` = when an `announced` time becomes bookable for the requester (§1.1). |
 | `ageGroup` |  | Youth age group, `U5` to `U21` (Overview §3.4). Leave out = no age limit. |
-| `requires` |  | Members only: the memberships that give access, any one of them is enough (Overview §3.5). Leave out = open to everyone. |
-| `prices` |  | List price. One entry per tier: `label`, `amount`, `currency`, `per` (`participant` default, `team`, `booking` for the whole booking), and `requires` for a member price (Overview §3.5). An entry without `requires` is for everyone. A player pays the lowest price whose `requires` they meet. Free = one entry with `amount: 0`. Leave out = price not given: the player sees it at `url`. Required when `directBooking` is `true`, except for `play`, which is always booked as one booking and may get its price from the quote only (Booking §2.1). |
+| `prices` |  | Who may join, and for how much: one entry per way in (§3.2). Leave out = open to everyone, price not given: the player sees it at `url`. Required when `directBooking` is `true` or the activity is for members only, except for `play` open to everyone, which is always booked as one booking and may get its price from the quote only (Booking §2.1). |
 | `directBooking` |  | `true`: a client may book this activity through the Booking interface and take the payment itself. Leave out or `false`: players sign up at `url`. Set per activity. |
 | `cancelBeforeHours` |  | Cancellation terms: a player may cancel for a full refund up to this many hours before the start, e.g. `24`. Leave out = no refund when the player cancels. An organizer's cancellation is always a full refund (Booking §2.4). |
 | `refundIfResold` |  | `true`: a player who cancels after the deadline still gets a refund if the place or court is sold again (Booking §2.4). |
@@ -249,10 +257,6 @@ grow per sport without a new version.
 | `parentId` |  | The league, tournament or recurring activity this belongs to. |
 | `created`, `updated` | R (`updated`) | UTC. `updated` changes on every change. |
 
-**Members only and member prices.** A client uses `requires` to show the right price and to tell a
-player when an activity is for members only; with the player's consent it can check their
-memberships first (Identity and membership interface). The publisher checks again when the player
-signs up or is booked.
 
 **What to publish** is up to the publisher: which activities (for example only public matches) and
 which optional fields.
@@ -304,7 +308,49 @@ to the recurring one.
   until registration ends.
 - **A new date is an update**, not a status: change `startDate` and `updated`.
 - Not every type uses every status: a match is typically `open` → `closed` → `live` → `finished`; a
-  `play` activity is `open` when free and `closed` when taken (§1.1).
+  `play` activity is `announced` when free but not bookable yet, `open` when free and `closed` when
+  taken (§1.1).
+
+### 3.2 Prices and memberships
+
+`prices` says both who may join and what each player pays. Each entry is one way in:
+
+| Field | R | Notes |
+|---|---|---|
+| `membership` |  | One entity's handle (Overview §3.5, §3.7): only members of that entity get this entry. Leave out = the entry is for everyone. |
+| `amount` |  | The price; `0` = free. Leave out = price not given: the player sees it at the activity's `url`. |
+| `currency` | R with `amount` | ISO 4217, e.g. `EUR`. |
+| `per` |  | `participant` (default), `team`, or `booking` for the whole booking. |
+| `label` |  | What a client shows: `Member`, `KNLTB member`, `Non-member`. |
+| `url` |  | With `membership`: the page where any player, member or not, reads about that membership; the entity decides what it shows. Leave out = `https://{membership}`. |
+
+- **Who may join.** A player may join if they qualify for at least one entry. An entry without
+  `membership` is open to everyone; when every entry has one, the activity is for members only.
+  Without `prices`, everyone may join.
+- **What a player pays.** The lowest `amount` of the entries they qualify for.
+- **Several memberships, one price.** Each membership gets its own entry, with the same amount: two
+  partner clubs are two entries.
+- **Checking.** A client shows the right price, and tells a player when an activity is for members
+  only, by checking the player's memberships with the player's consent (Identity and membership
+  interface). The publisher checks again when the player signs up or is booked. A client that cannot
+  check a membership shows every price and links each member price to its `url`.
+
+```json
+"prices": [
+  { "label": "Member", "amount": 0, "currency": "EUR", "per": "booking",
+    "membership": "padelclubexample.nl", "url": "https://padelclubexample.nl/members" },
+  { "label": "Non-member", "amount": 32, "currency": "EUR", "per": "booking" }
+]
+```
+
+Members only, for members of either of two partner clubs, price not given:
+
+```json
+"prices": [
+  { "membership": "padelclubexample.nl" },
+  { "membership": "partnerclub.nl" }
+]
+```
 
 ## 4. API
 
@@ -347,10 +393,6 @@ Every status except `deleted` is returned, which comes only with `updatedSince`;
 - `playerIds`: the player IDs (Overview §3.6) this publisher accepts to identify players — the
   handles, its own written out, and `email` if it accepts players by email address — usually the same for all
   activities, at least per sport. Used by the Booking interface and the membership check.
-- `bookableUntil`: required in every `type=play` answer. Per sport in the answer, the last day (local
-  to the venue) for which free times can be asked, for whoever asks: the player the request
-  identifies (a member often sees further ahead), otherwise a guest. A client draws its day buttons
-  from today up to this date.
 - `resolved`: present when the request named a handle the publisher resolved to another (Overview §3.7).
 - `next` is absent on the last page.
 - Errors as in Overview §4, e.g. `400` with `{ "error": "missing-country", "message": "Give a country." }`.
@@ -391,7 +433,7 @@ sends them there, only to addresses it has agreed with that client; one that doe
       "organizer": "padelclubexample.nl",
       "registration": { "by": "individual", "min": 8, "max": 24, "current": 17 },
       "prices": [
-        { "label": "Member", "amount": 0, "currency": "EUR", "requires": [{ "venues": ["padelclubexample.nl"] }] },
+        { "label": "Member", "amount": 0, "currency": "EUR", "membership": "padelclubexample.nl" },
         { "label": "Guest", "amount": 7.50, "currency": "EUR" }
       ],
       "url": "https://padelclubexample.nl/social-night",
@@ -410,7 +452,6 @@ No `directBooking`: players sign up at the club's page.
 ```json
 {
   "playerIds": ["knltb.nl", "email"],
-  "bookableUntil": { "padel": "2026-12-04" },
   "activities": [
     { "id": "play-1-c2-2026-11-20T19:00-90", "type": "play", "name": "Court 2",
       "sport": "padel",
@@ -448,6 +489,33 @@ No `directBooking`: players sign up at the club's page.
 ```
 
 Two free courts between 19:00 and 21:00, each 90 minutes; Court 1 starts in peak time and costs more.
-Court 1 is taken from 17:00 to 19:00. Padel can be asked up to 4 December for this asker.
+Court 1 is taken from 17:00 to 19:00.
 Both can be cancelled free of charge until 24 hours before; after that, the player is refunded only
 if the court is booked again.
+
+### 6.3 A day not bookable yet
+
+The club opens each day for booking at 07:00, 14 days ahead. Asked on 20 November for 10 December:
+
+`GET /activities?type=play&venue=padelclubexample.nl&firstDate=2026-12-10`
+
+```json
+{
+  "playerIds": ["knltb.nl", "email"],
+  "activities": [
+    { "id": "play-1-c2-2026-12-10T20:00-90", "type": "play", "name": "Court 2",
+      "sport": "padel",
+      "startDate": "2026-12-10T20:00:00+01:00", "endDate": "2026-12-10T21:30:00+01:00",
+      "timeZone": "Europe/Amsterdam", "status": "announced",
+      "venues": ["padelclubexample.nl"], "resourceIds": ["c2"],
+      "registration": { "by": "individual", "max": 4, "opens": "2026-11-26T07:00:00+01:00" },
+      "prices": [{ "amount": 32, "currency": "EUR", "per": "booking" }],
+      "directBooking": true,
+      "url": "https://padelclubexample.nl/book?court=2&start=2000",
+      "updated": "2026-11-20T16:42:00Z" }
+  ]
+}
+```
+
+Court 2 is free at 20:00 but cannot be booked until 26 November at 07:00, when the whole day opens.
+A client can schedule the booking for that moment and checks the time live before it books.
