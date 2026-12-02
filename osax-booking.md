@@ -75,7 +75,15 @@ POST /activities/event-77
 ```
 
 A player not allowed in (members only, level, full) gets `"allowed": false` and a `reason` instead
-of an amount.
+of an amount. A player who may join but not yet, because the price entries they qualify for open
+later (Activities §3.2), gets `"reason": "not-open-yet"` and `opens`, the moment they can book:
+
+```json
+{ "player": "guest", "allowed": false, "reason": "not-open-yet",
+  "opens": "2026-11-28T07:00:00+01:00" }
+```
+
+Booking such a time before then answers `403`.
 
 For a price `per: "booking"` (typical for `play`):
 
