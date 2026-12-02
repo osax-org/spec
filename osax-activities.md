@@ -48,10 +48,11 @@ A `play` activity is an ordinary activity (§3), with these differences:
   day; a range it will not serve gets `400`, e.g. `{ "error": "range-not-served", "message": "Ask for
   one day at a time." }`. A past range returns an empty list, and so does a day with no opening
   hours yet. A client asks only for a venue and sport whose `types` include `play` (§2).
-- **Not bookable yet is announced, not left out.** A free time the player the request identifies
-  (otherwise a guest) cannot book yet is returned with `status: "announced"` and
-  `registration.opens` = the moment it becomes bookable for that player (a member often sooner).
-  A publisher never leaves out a free time only because its booking window has not opened. Where a
+- **Not bookable yet is announced, not left out.** Free times are published as a guest sees them: a
+  free time a guest cannot book yet is returned with `status: "announced"` and `registration.opens`
+  = the moment it becomes bookable for a guest. A member whose window opens sooner can book it
+  earlier; the quote (Booking §2.1) answers for that player. A publisher never leaves out a free
+  time only because its booking window has not opened. Where a
   whole day opens at once, every time that day has the same `opens`; with a rolling window, each
   time its own. A client draws its day buttons from the days with `open` times, and may show when
   later days open.
@@ -245,7 +246,7 @@ grow per sport without a new version.
 | `federation` |  | The body that sanctions it, by handle (Overview §3.7): `knltb.nl`. |
 | `minLevel`, `maxLevel` |  | Level range, one entry per rating system: `"wtn:13"` (Overview §3.2). Leave out = all levels welcome. |
 | `ratedIn` |  | The rating systems the results count for, by short name from the list (Overview §3.2): `["wtn", "clubmatch"]`. Leave out = the results count for no rating. Separate from `minLevel`/`maxLevel`, which only say who is welcome. |
-| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking, and `opens` = when an `announced` time becomes bookable for the requester (§1.1). |
+| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking, and `opens` = when an `announced` time becomes bookable for a guest (§1.1). |
 | `ageGroup` |  | Youth age group, `U5` to `U21` (Overview §3.4). Leave out = no age limit. |
 | `prices` |  | Who may join, and for how much: one entry per way in (§3.2). Leave out = open to everyone, price not given: the player sees it at `url`. Required when `directBooking` is `true` or the activity is for members only, except for `play` open to everyone, which is always booked as one booking and may get its price from the quote only (Booking §2.1). |
 | `directBooking` |  | `true`: a client may book this activity through the Booking interface and take the payment itself. Leave out or `false`: players sign up at `url`. Set per activity. |
