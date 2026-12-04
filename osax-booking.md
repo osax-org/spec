@@ -34,6 +34,12 @@ Players are given by player ID (Overview §3.6), of a kind in the publisher's `p
 stands for a player who is not identified. The player ID decides the price: a player the publisher
 recognises as a member gets the member price.
 
+**Booked for the players, by their rules.** A client books for its players, never for itself. The
+publisher prices and admits each player by the rules it has for that player booking directly: the
+membership, the price, how far ahead. The client's API key brings no rules of its own, such as a
+staff member's right to book any time. A player given as `guest`, or no players at all, gets the
+rules for someone who is not a member.
+
 ## 2. API
 
 Paths are relative to the publisher's base URL; JSON; API key and status codes as in Overview §4.
@@ -75,15 +81,19 @@ POST /activities/event-77
 ```
 
 A player not allowed in (members only, level, full) gets `"allowed": false` and a `reason` instead
-of an amount. A player who may join but not yet, because the price entries they qualify for open
-later (Activities §3.2), gets `"reason": "not-open-yet"` and `opens`, the moment they can book:
+of an amount. A player who may join but not yet gets `"reason": "not-open-yet"`: the booking window
+for them has not opened, or the price entries they qualify for open later (Activities §3.2). `opens`
+is the moment they can book; a publisher that does not know it leaves it out:
 
 ```json
 { "player": "guest", "allowed": false, "reason": "not-open-yet",
   "opens": "2026-11-28T07:00:00+01:00" }
 ```
 
-Booking such a time before then answers `403`.
+Booking before then answers `403`. For `play` this is the only place a booking window shows
+(Activities §1.1). When the refusal is for the booking as a whole, because no players were given or
+the publisher does not price players separately, `allowed`, `reason` and `opens` are on the quote
+itself.
 
 For a price `per: "booking"` (typical for `play`):
 

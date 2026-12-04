@@ -48,19 +48,11 @@ A `play` activity is an ordinary activity (§3), with these differences:
   day; a range it will not serve gets `400`, e.g. `{ "error": "range-not-served", "message": "Ask for
   one day at a time." }`. A past range returns an empty list, and so does a day with no opening
   hours yet. A client asks only for a venue and sport whose `types` include `play` (§2).
-- **Not bookable yet is announced, not left out.** A free time nobody can book yet is returned with
-  `status: "announced"` and `registration.opens` = the earliest moment anyone can book it. A
-  publisher never leaves out a free time only because its booking window has not opened. Where a
-  whole day opens at once, every time that day has the same `opens`; with a rolling window, each
-  time its own. A client draws its day buttons from the days with `open` times, and may show when
-  later days open.
-- **Windows per membership are on the prices.** When members may book sooner than others, `status`
-  and `registration.opens` follow the earliest window, and each price entry whose window opens later
-  carries its own `opens` (§3.2): a time members can book now is `open`, with the non-member price
-  marked "from 28 November". Such a time lists its `prices`, even when `amount` is left out.
-- **Announced is not promised.** The venue can still block an announced time (a tournament,
-  maintenance); it is then left out or listed `closed`. A client that books at the moment a time
-  opens checks it live first (below); a time taken by then answers `409`.
+- **Free is not the same as bookable.** A free time is returned `open` whether or not its booking
+  window has opened: a publisher never leaves one out, or marks it differently, because of a window.
+  Whether these players can book it now is answered by the quote (Booking §2.1), by the rules the
+  venue has for them. `announced`, `registration.opens` and `opens` on a price entry are not used
+  for `play`.
 - **Cached per venue and day, never synced country-wide.** A client keeps the answer for a venue and
   day and answers searches and filters (time, length, court) from that copy, never with a request per
   page view. Free times are never returned in country-wide retrieval or with `updatedSince`.
@@ -69,13 +61,13 @@ A `play` activity is an ordinary activity (§3), with these differences:
   today, 1 hour for later days.
 - **Checked live on selection.** When a player picks a time, the client checks that one live, with
   `GET /activities/{id}` or the quote (Booking §2.1). A time taken in the meantime answers `409`, and
-  the client offers another.
+  the client offers another. Only the quote tells whether these players can book that time yet;
+  its answer holds for that time, not for the rest of the day.
 - **One entry per resource, start and length:** exactly one `resourceId`; a start time with several
   lengths gives one entry per length.
 - **Taken times too.** A publisher may also list the times a resource is taken, so a client can tell
   a full venue from a closed one: one entry per resource and taken span, with `status: "closed"`, no
-  `prices` and no `directBooking`. Consecutive taken times form one span. Free entries are `open`, or
-  `announced` when nobody can book them yet. A
+  `prices` and no `directBooking`. Consecutive taken times form one span. Free entries are `open`. A
   time with no entry is a time the resource is not open.
 - **The ID is made up by the publisher** from venue, resource, start and length (e.g.
   `play-4521-p1-2026-11-20T19:00-90`); nothing is stored until it is booked.
@@ -248,7 +240,7 @@ grow per sport without a new version.
 | `federation` |  | The body that sanctions it, by handle (Overview §3.7): `knltb.nl`. |
 | `minLevel`, `maxLevel` |  | Level range, one entry per rating system: `"wtn:13"` (Overview §3.2). Leave out = all levels welcome. |
 | `ratedIn` |  | The rating systems the results count for, by short name from the list (Overview §3.2): `["wtn", "clubmatch"]`. Leave out = the results count for no rating. Separate from `minLevel`/`maxLevel`, which only say who is welcome. |
-| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking, and `opens` = the earliest moment anyone can book an `announced` time; later windows per membership are on the prices (§1.1, §3.2). |
+| `registration` |  | How and how many sign up. `by`: `individual` (players sign up one at a time, e.g. an open doubles match) or `team` (a complete side signs up together, its size and gender as given by `category`). `min` (needed for it to go ahead), `max` (leave out = unlimited) and `current` (signed up now), counted in the unit of `by`: players or teams. Places left = `max − current`. `opens` and `closes`: ISO 8601 with offset, when `announced` becomes `open` and `open` becomes `closed`. A doubles tournament for 8 to 16 pairs with 11 entered: `{ "by": "team", "min": 8, "max": 16, "current": 11 }`. For `play`: `max` = players allowed on the booking; `opens` and `closes` are not used (§1.1). |
 | `ageGroup` |  | Youth age group, `U5` to `U21` (Overview §3.4). Leave out = no age limit. |
 | `prices` |  | Who may join, and for how much: one entry per way in (§3.2). Leave out = open to everyone, price not given: the player sees it at `url`. Required when `directBooking` is `true` or the activity is for members only, except for `play` open to everyone, which is always booked as one booking and may get its price from the quote only (Booking §2.1). |
 | `directBooking` |  | `true`: a client may book this activity through the Booking interface and take the payment itself. Leave out or `false`: players sign up at `url`. Set per activity. |
@@ -311,8 +303,7 @@ to the recurring one.
   until registration ends.
 - **A new date is an update**, not a status: change `startDate` and `updated`.
 - Not every type uses every status: a match is typically `open` → `closed` → `live` → `finished`; a
-  `play` activity is `announced` when free but not bookable yet, `open` when free and `closed` when
-  taken (§1.1).
+  `play` activity is `open` when free and `closed` when taken (§1.1).
 
 ### 3.2 Prices and memberships
 
@@ -326,7 +317,7 @@ to the recurring one.
 | `per` |  | `participant` (default), `team`, or `booking` for the whole booking. |
 | `label` |  | What a client shows: `Member`, `KNLTB member`, `Non-member`. |
 | `url` |  | With `membership`: the page where any player, member or not, reads about that membership; the entity decides what it shows. Leave out = `https://{membership}`. |
-| `opens` |  | ISO 8601 with offset: this entry can be booked only from this moment, when that is later than the activity's own `registration.opens`. Leave out = bookable whenever the activity is. |
+| `opens` |  | ISO 8601 with offset: this entry can be booked only from this moment, when that is later than the activity's own `registration.opens`. Leave out = bookable whenever the activity is. Not used for `play` (§1.1). |
 
 - **Who may join.** A player may join if they qualify for at least one entry whose `opens` has
   passed (or that has none). An entry without `membership` is open to everyone; when every entry has
@@ -334,7 +325,8 @@ to the recurring one.
 - **What a player pays.** The lowest `amount` of the entries they may join by.
 - **Members first.** An activity whose members may book sooner is `open` from the members' moment;
   the entry for everyone else carries `opens`. A client shows a non-member "members only until
-  28 November", with the member price's `url`, and never offers them a time they cannot book yet.
+  28 November", with the member price's `url`, and never offers them an activity they cannot book
+  yet. Not for `play`, where the quote says so (§1.1).
 - **Several memberships, one price.** Each membership gets its own entry, with the same amount: two
   partner clubs are two entries.
 - **Checking.** A client shows the right price, and tells a player when an activity is for members
@@ -350,14 +342,14 @@ to the recurring one.
 ]
 ```
 
-A free court that members can book now and everyone else from 28 November:
+A clinic that members can sign up for now and everyone else from 28 November:
 
 ```json
 "status": "open",
 "prices": [
-  { "label": "Member", "amount": 0, "currency": "EUR", "per": "booking",
+  { "label": "Member", "amount": 10, "currency": "EUR",
     "membership": "padelclubexample.nl" },
-  { "label": "Non-member", "amount": 32, "currency": "EUR", "per": "booking",
+  { "label": "Non-member", "amount": 15, "currency": "EUR",
     "opens": "2026-11-28T07:00:00+01:00" }
 ]
 ```
@@ -514,7 +506,8 @@ if the court is booked again.
 
 ### 6.3 A day not bookable yet
 
-The club opens each day for booking at 07:00, 14 days ahead. Asked on 20 November for 10 December:
+The club opens each day for booking at 07:00, 14 days ahead. Asked on 20 November for 10 December,
+a free time is listed like any other:
 
 `GET /activities?type=play&venue=padelclubexample.nl&firstDate=2026-12-10`
 
@@ -525,9 +518,9 @@ The club opens each day for booking at 07:00, 14 days ahead. Asked on 20 Novembe
     { "id": "play-1-c2-2026-12-10T20:00-90", "type": "play", "name": "Court 2",
       "sport": "padel",
       "startDate": "2026-12-10T20:00:00+01:00", "endDate": "2026-12-10T21:30:00+01:00",
-      "timeZone": "Europe/Amsterdam", "status": "announced",
+      "timeZone": "Europe/Amsterdam", "status": "open",
       "venues": ["padelclubexample.nl"], "resourceIds": ["c2"],
-      "registration": { "by": "individual", "max": 4, "opens": "2026-11-26T07:00:00+01:00" },
+      "registration": { "by": "individual", "max": 4 },
       "prices": [{ "amount": 32, "currency": "EUR", "per": "booking" }],
       "directBooking": true,
       "url": "https://padelclubexample.nl/book?court=2&start=2000",
@@ -536,5 +529,21 @@ The club opens each day for booking at 07:00, 14 days ahead. Asked on 20 Novembe
 }
 ```
 
-Court 2 is free at 20:00 but cannot be booked until 26 November at 07:00, when the whole day opens.
-A client can schedule the booking for that moment and checks the time live before it books.
+The window shows when the client asks the quote for its players (Booking §2.1):
+
+```
+POST /activities/play-1-c2-2026-12-10T20:00-90
+{ "players": [ { "player": "guest" }, { "player": "guest" } ] }
+
+"quote": {
+  "players": [
+    { "player": "guest", "allowed": false, "reason": "not-open-yet",
+      "opens": "2026-11-26T07:00:00+01:00" },
+    { "player": "guest", "allowed": false, "reason": "not-open-yet",
+      "opens": "2026-11-26T07:00:00+01:00" }
+  ]
+}
+```
+
+Court 2 is free at 20:00, but these players cannot book it until 26 November at 07:00. This
+publisher knows that moment and gives it as `opens`; one that does not leaves it out.
